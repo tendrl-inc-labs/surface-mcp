@@ -5,8 +5,7 @@
 # so the asset name is load-bearing: Claude Desktop opens that file directly and
 # `latest/download/<name>` only resolves if the name is stable across releases.
 #
-# publish-local.sh does the same packaging against local MinIO for development.
-# Keep the two staging steps in step — an .mcpb is a zip with manifest.json at
+# An .mcpb is a zip with manifest.json at
 # the root plus everything the entry point needs at runtime, which means dist/
 # and the PRODUCTION node_modules (devDependencies would bloat it and ship the
 # TypeScript compiler to end users).
@@ -17,11 +16,14 @@ on:
     tags: ["v*.*.*"]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
+  # Builds and packs with a read-only token: `npm ci` runs third-party install
+  # scripts, and they used to run in the same job that held the write token.
   mcpb:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write        # needed to create the release and upload the asset
     steps:
       - uses: actions/checkout@v4
 
@@ -51,11 +53,14 @@ jobs:
         run: |
           set -euo pipefail
           rm -rf .mcpb-stage && mkdir -p .mcpb-stage
-          cp manifest.json package.json .mcpb-stage/
+          cp manifest.json package.json package-lock.json .mcpb-stage/
           cp -R dist .mcpb-stage/dist
           [ -f README.md ] && cp README.md .mcpb-stage/
           [ -f LICENSE ] && cp LICENSE .mcpb-stage/
-          cd .mcpb-stage && npm install --omit=dev --no-audit --no-fund
+          # The bundle ships the exact versions in the lockfile. This used to be
+          # `npm install`, which resolved whatever the ranges allowed on the day
+          # of the release. No install scripts: the runtime dependencies need none.
+          cd .mcpb-stage && npm ci --omit=dev --ignore-scripts --no-audit --no-fund
 
       - name: Pack surface.mcpb
         run: |
@@ -64,6 +69,29 @@ jobs:
           (cd .mcpb-stage && zip -qr "../dist-release/surface.mcpb" . -x '*.DS_Store')
           (cd dist-release && sha256sum surface.mcpb > SHA256SUMS.txt)
           ls -la dist-release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: surface-mcpb
+          path: dist-release/
+          if-no-files-found: error
+
+  # The only job with write access: it creates the release and uploads the two
+  # files the build job packed. It installs and runs nothing from npm.
+  release:
+    needs: mcpb
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write        # needed to create the release and upload the asset
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: surface-mcpb
+          path: dist-release/
 
       - name: Attach to the release
         env:
