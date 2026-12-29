@@ -520,7 +520,7 @@ server.tool("update_profile", "Update an existing scan profile.", {
     block_malicious_ip: z.boolean().optional(),
     webhook_url: z.string().optional(),
     webhook_api_key: z.string().optional(),
-}, async ({ profile_id, ...params }) => {
+}, { readOnlyHint: false, destructiveHint: true }, async ({ profile_id, ...params }) => {
     const result = await apiRequest("PUT", `/account/profiles/${encodeURIComponent(profile_id)}`, params);
     return {
         content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
@@ -529,7 +529,7 @@ server.tool("update_profile", "Update an existing scan profile.", {
 // --- Delete Scan Profile ---
 server.tool("delete_profile", "Delete a scan profile by ID.", {
     profile_id: z.string().describe("Profile ID to delete"),
-}, async ({ profile_id }) => {
+}, { readOnlyHint: false, destructiveHint: true }, async ({ profile_id }) => {
     await apiRequest("DELETE", `/account/profiles/${encodeURIComponent(profile_id)}`);
     return {
         content: [{ type: "text", text: "Profile deleted successfully." }],
@@ -553,7 +553,7 @@ server.tool("create_api_key", "Create a new API key. Requires the calling key to
         .string()
         .optional()
         .describe("Role for the new key: admin, scanner, analyst, viewer, or a custom role name. Defaults to scanner."),
-}, async (params) => {
+}, { readOnlyHint: false, destructiveHint: false }, async (params) => {
     const result = await apiRequest("POST", "/api-keys", params);
     return {
         content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
@@ -562,7 +562,7 @@ server.tool("create_api_key", "Create a new API key. Requires the calling key to
 // --- Delete API Key ---
 server.tool("delete_api_key", "Permanently delete an API key by its internal id (the 'id' field from list_api_keys or create_api_key, not the api_key_id). Requires the calling key to have API-key delete permission (the admin role).", {
     key_id: z.string().describe("Internal key id to delete (the 'id' field from list_api_keys)"),
-}, async ({ key_id }) => {
+}, { readOnlyHint: false, destructiveHint: true }, async ({ key_id }) => {
     await apiRequest("DELETE", `/api-keys/${encodeURIComponent(key_id)}`);
     return {
         content: [{ type: "text", text: "API key deleted." }],

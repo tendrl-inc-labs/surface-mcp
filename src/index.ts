@@ -660,6 +660,7 @@ server.tool(
     webhook_url: z.string().optional(),
     webhook_api_key: z.string().optional(),
   },
+  { readOnlyHint: false, destructiveHint: true },
   async ({ profile_id, ...params }) => {
     const result = await apiRequest(
       "PUT",
@@ -679,6 +680,7 @@ server.tool(
   {
     profile_id: z.string().describe("Profile ID to delete"),
   },
+  { readOnlyHint: false, destructiveHint: true },
   async ({ profile_id }) => {
     await apiRequest(
       "DELETE",
@@ -718,6 +720,7 @@ server.tool(
       .optional()
       .describe("Role for the new key: admin, scanner, analyst, viewer, or a custom role name. Defaults to scanner."),
   },
+  { readOnlyHint: false, destructiveHint: false },
   async (params) => {
     const result = await apiRequest("POST", "/api-keys", params);
     return {
@@ -733,6 +736,7 @@ server.tool(
   {
     key_id: z.string().describe("Internal key id to delete (the 'id' field from list_api_keys)"),
   },
+  { readOnlyHint: false, destructiveHint: true },
   async ({ key_id }) => {
     await apiRequest(
       "DELETE",
